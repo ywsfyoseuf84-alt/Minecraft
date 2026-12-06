@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>الحاسبة السرية وعالم ماين كرافت 3D | تطوير يوسف المالكي</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap');
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Cairo', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            background: #020617;
+            color: #f8fafc;
+            overflow: hidden;
+        }
+
+        .app-shell {
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            max-width: 540px;
+            height: 100%;
+            margin: 0 auto;
+            background: #0f172a;
+            position: relative;
+            box-shadow: 0 0 40px rgba(0, 0, 0, 0.85);
+        }
+
+        /* الشريط العلوي */
+        .top-bar {
+            height: 52px;
+            background: #1e293b;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            z-index: 30;
+            flex-shrink: 0;
+        }
+
+        .dev-badge {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid rgba(16, 185, 129, 0.45);
+            color: #34d399;
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 800;
+        }
+
+        .mode-pill {
+            background: #334155;
+            color: #f8fafc;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            padding: 6px 12px;
+            border-radius: 10px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        /* المحتوى */
+        .main-content {
+            flex: 1;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .view {
+            position: absolute;
+            inset: 0;
+            display: none;
+            flex-direction: column;
+        }
+
+        .view.active {
+            display: flex;
+        }
+
+        /* ================= الآلة الحاسبة ================= */
+        #calcView {
+            padding: 16px;
+            justify-content: space-between;
+            background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+        }
+
+        .calc-screen {
+            background: #020617;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 20px;
+            padding: 16px 18px;
+            min-height: 120px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            margin-bottom: 14px;
+        }
+
+        .calc-top-meta {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.75rem;
+            color: #64748b;
+        }
+
+        .calc-history {
+            text-align: left;
+            direction: ltr;
+            color: #94a3b8;
+            font-size: 1rem;
+            min-height: 24px;
+        }
+
+        .calc-current {
+            text-align: left;
+            direction: ltr;
+            color: #fff;
+            font-size: 2.5rem;
+            font-weight: 900;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+
+        .calc-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            flex: 1;
+            direction: ltr;
+        }
+
+        .c-btn {
+            background: #1e293b;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 16px;
+            color: #f8fafc;
+            font-size: 1.4rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .c-btn:active { transform: scale(0.94); background: #334155; }
+        .c-btn.op { background: rgba(59, 130, 246, 0.18); color: #60a5fa; }
+        .c-btn.clr { background: rgba(239, 68, 68, 0.18); color: #f87171; }
+        .c-btn.eq { background: #10b981; color: #020617; grid-column: span 2; }
+
+        /* ================= لعبة ماين كرافت 3D الحقيقية ================= */
+        #gameView {
+            background: #38bdf8;
+            position: relative;
+        }
+
+        #glCanvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
+        }
+
+        /* مؤشر التصويب في المنتصف (+) */
+        .crosshair {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 22px;
+            height: 22px;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 15;
+        }
+
+        .crosshair::before, .crosshair::after {
+            content: '';
+            position: absolute;
+            background: rgba(255, 255, 255, 0.9);
+            box-shadow: 0 0 3px #000;
+        }
+
+        .crosshair::before { top: 10px; left: 0; width: 22px; height: 2px; }
+        .crosshair::after { left: 10px; top: 0; width: 2px; height: 22px; }
+
+        .game-hud-top {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            pointer-events: none;
+            z-index: 20;
+        }
+
+        .hud-chip {
+            background: rgba(15, 23, 42, 0.78);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            padding: 5px 10px;
+            border-radius: 10px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            color: #fff;
+        }
+
+        .mini-btn {
+            background: rgba(15, 23, 42, 0.85);
+            color: #fff;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            padding: 5px 10px;
+            border-radius: 8px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            cursor: pointer;
+            pointer-events: auto;
+        }
+
+        /* أزرار الحركة */
+        .move-pad {
+            position: absolute;
+            bottom: 72px;
+            left: 12px;
+            display: grid;
+            grid-template-columns: repeat(3, 46px);
+            grid-template-rows: repeat(2, 46px);
+            gap: 6px;
+            z-index: 20;
+            direction: ltr;
+        }
+
+        .m-pad-btn {
+            background: rgba(15, 23, 42, 0.65);
+            border: 1.5px solid rgba(255, 255, 255, 0.25);
+            border-radius: 12px;
+            color: #fff;
+            font-size: 1.15rem;
+            font-weight: 900;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            touch-action: none;
+        }
+
+        .m-pad-btn:active {
+            background: rgba(16, 185, 129, 0.75);
+        }
+
+        /* أزرار التفاعل (قفز / بناء / تكسير) */
+        .action-pad {
+            position: absolute;
+            bottom: 72px;
+            right: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            z-index: 20;
+        }
+
+        .act-btn {
+            background: rgba(15, 23, 42, 0.78);
+            border: 1.5px solid rgba(255, 255, 255, 0.25);
+            color: #fff;
+            padding: 10px 14px;
+            border-radius: 12px;
+            font-size: 0.85rem;
+            font-weight: 800;
+            cursor: pointer;
+        }
+
+        .act-btn.jump  { border-color: #fbbf24; color: #fbbf24; }
+        .act-btn.build { border-color: #34d399; color: #34d399; }
+        .act-btn.break { border-color: #f87171; color: #f87171; }
+
+        /* شريط اختيار المكعبات */
+        .hotbar {
+            position: absolute;
+            bottom: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(15, 23, 42, 0.85);
+            border: 2px solid rgba(255, 255, 255, 0.25);
+            border-radius: 14px;
+            padding: 5px;
+            display: flex;
+            gap: 5px;
+            z-index: 20;
+        }
+
+        .slot {
+            width: 38px;
+            height: 38px;
+            border-radius: 8px;
+            border: 2px solid transparent;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.65rem;
+            font-weight: 800;
+            color: #fff;
+            text-shadow: 0 1px 2px #000;
+        }
+
+        .slot.selected {
+            border-color: #fbbf24;
+            transform: scale(1.12);
+        }
+
+        .look-hint {
+            position: absolute;
+            top: 46px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(0, 0, 0, 0.45);
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 0.7rem;
+            color: #e2e8f0;
+            pointer-events: none;
+            z-index: 15;
+            white-space: nowrap;
+        }
+
+        /* الشريط السفلي */
+        .bottom-nav {
+            height: 60px;
+            background: #1e293b;
+            border-top: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            z-index: 30;
+            flex-shrink: 0;
+        }
+
+        .nav-item {
+            flex: 1;
+            background: none;
+            border: none;
+            color: #94a3b8;
+            font-size: 0.85rem;
+            font-weight: 700;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 2px;
+            cursor: pointer;
+        }
+
+        .nav-item.active {
+            color: #34d399;
+            background: rgba(16, 185, 129, 0.08);
+        }
+
+        /* نافذة 67 */
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.82);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+            z-index: 100;
+        }
+
+        .modal-card {
+            background: #1e293b;
+            border: 2px solid #f59e0b;
+            border-radius: 24px;
+            padding: 26px 20px;
+            max-width: 340px;
+            width: 100%;
+            text-align: center;
+        }
+
+        .modal-card h2 { color: #fbbf24; font-size: 1.45rem; margin: 10px 0; }
+        .modal-card p { color: #cbd5e1; font-size: 0.9rem; margin-bottom: 18px; }
+        .modal-btns { display: flex; gap: 10px; }
+        .m-btn { flex: 1; padding: 12px; border: none; border-radius: 12px; font-weight: 700; font-size: 0.95rem; cursor: pointer; }
+        .m-sleep { background: #f59e0b; color: #020617; }
+        .m-stay  { background: #334155; color: #fff; }
+
+        .sleep-overlay {
+            position: fixed;
+            inset: 0;
+            background: #020617;
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 200;
+            text-align: center;
+            padding: 20px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="app-shell">
+    <header class="top-bar">
+        <div class="dev-badge">⚡ تطوير يوسف المالكي</div>
+        <button class="mode-pill" id="quickSwitchBtn" onclick="toggleView()">🎮 افتح ماين كرافت 3D</button>
+    </header>
+
+    <main class="main-content">
+        <!-- الآلة الحاسبة -->
+        <section id="calcView" class="view active">
+            <div class="calc-screen">
+                <div class="calc-top-meta">
+                    <span>تطوير يوسف المالكي</span>
+                    <span>الرمز السري للعبة: 1337</span>
+                </div>
+                <div class="calc-history" id="calcHistory"></div>
+                <div class="calc-current" id="calcDisplay">0</div>
+            </div>
+
+            <div class="calc-grid">
+                <button class="c-btn clr" onclick="clearCalc()">C</button>
+                <button class="c-btn op" onclick="delCalc()">⌫</button>
+                <button class="c-btn op" onclick="addOp('%')">%</button>
+                <button class="c-btn op" onclick="addOp('/')">÷</button>
+
+                <button class="c-btn" onclick="addNum('7')">7</button>
+                <button class="c-btn" onclick="addNum('8')">8</button>
+                <button class="c-btn" onclick="addNum('9')">9</button>
+                <button class="c-btn op" onclick="addOp('*')">×</button>
+
+                <button class="c-btn" onclick="addNum('4')">4</button>
+                <button class="c-btn" onclick="addNum('5')">5</button>
+                <button class="c-btn" onclick="addNum('6')">6</button>
+                <button class="c-btn op" onclick="addOp('-')">-</button>
+
+                <button class="c-btn" onclick="addNum('1')">1</button>
+                <button class="c-btn" onclick="addNum('2')">2</button>
+                <button class="c-btn" onclick="addNum('3')">3</button>
+                <button class="c-btn op" onclick="addOp('+')">+</button>
+
+                <button class="c-btn" onclick="addNum('0')">0</button>
+                <button class="c-btn" onclick="addNum('.')">.</button>
+                <button class="c-btn eq" onclick="evalCalc()">=</button>
+            </div>
+        </section>
+
+        <!-- لعبة ماين كرافت 3D منظور الشخص الأول -->
+        <section id="gameView" class="view">
+            <canvas id="glCanvas"></canvas>
+            <div class="crosshair"></div>
+            <div class="look-hint">اسحب الشاشة لتدوير الكاميرا 360°</div>
+
+            <div class="game-hud-top">
+                <div class="hud-chip">تطوير يوسف المالكي | 3D</div>
+                <button class="mini-btn" onclick="resetWorld3D()">🌍 عالم جديد</button>
+            </div>
+
+            <!-- أزرار الحركة -->
+            <div class="move-pad">
+                <div></div>
+                <button class="m-pad-btn" id="btnFwd">▲</button>
+                <div></div>
+                <button class="m-pad-btn" id="btnLeft">◀</button>
+                <button class="m-pad-btn" id="btnBack">▼</button>
+                <button class="m-pad-btn" id="btnRight">▶</button>
+            </div>
+
+            <!-- أزرار القفز والبناء والتكسير -->
+            <div class="action-pad">
+                <button class="act-btn jump" onclick="jumpPlayer()">⬆️ قفز</button>
+                <button class="act-btn build" onclick="buildBlock3D()">🧱 بناء</button>
+                <button class="act-btn break" onclick="breakBlock3D()">⛏️ تكسير</button>
+            </div>
+
+            <!-- شريط اختيار المكعبات -->
+            <div class="hotbar" id="hotbar"></div>
+        </section>
+    </main>
+
+    <nav class="bottom-nav">
+        <button class="nav-item active" id="navCalc" onclick="switchView('calc')">
+            <span>🧮</span>
+            <span>الآلة الحاسبة</span>
+        </button>
+        <button class="nav-item" id="navGame" onclick="switchView('game')">
+            <span>🧊</span>
+            <span>ماين كرافت 3D</span>
+        </button>
+    </nav>
+</div>
+
+<!-- نافذة 67 -->
+<div class="modal-overlay" id="sleepModal">
+    <div class="modal-card">
+        <div style="font-size: 3rem;">😴🎒</div>
+        <h2>يلا روح نام بكره وراك مدرسة!</h2>
+        <p>تطوير يوسف المالكي • الوقت تأخر يلا على السرير!</p>
+        <div class="modal-btns">
+            <button class="m-btn m-sleep" onclick="startSleep()">حاضر رايح أنام</button>
+            <button class="m-btn m-stay" onclick="closeSleepModal()">بكمل شوي</button>
+        </div>
+    </div>
+</div>
+
+<!-- شاشة النوم -->
+<div class="sleep-overlay" id="sleepScreen" onclick="wakeUp()">
+    <div style="font-size: 4rem;">🌙💤</div>
+    <h2 style="color: #94a3b8; margin-top: 12px;">تصبح على خير!</h2>
+    <p style="color: #34d399; margin-top: 8px; font-weight: 700;">تطوير يوسف المالكي</p>
+    <p style="color: #475569; margin-top: 14px; font-size: 0.85rem;">(اضغط في أي مكان للاستيقاظ)</p>
+</div>
+
+<script>
+    /* ================= التنقل ================= */
+    let currentTab = 'calc';
+    let gameRunning = false;
+
+    function switchView(tab) {
+        currentTab = tab;
+        document.getElementById('calcView').classList.toggle('active', tab === 'calc');
+        document.getElementById('gameView').classList.toggle('active', tab === 'game');
+        document.getElementById('navCalc').classList.toggle('active', tab === 'calc');
+        document.getElementById('navGame').classList.toggle('active', tab === 'game');
+
+        const btn = document.getElementById('quickSwitchBtn');
+        btn.textContent = tab === 'calc' ? '🎮 افتح ماين كرافت 3D' : '🧮 الحاسبة';
+
+        if (tab === 'game') {
+            resizeCanvas3D();
+            if (!gameRunning) {
+                gameRunning = true;
+                requestAnimationFrame(gameLoop);
+            }
+        }
+    }
+
+    function toggleView() {
+        switchView(currentTab === 'calc' ? 'game' : 'calc');
+    }
+
+    /* ================= الآلة الحاسبة ================= */
+    let expr = '0';
+    let hist = '';
+    let resetNext = false;
+    let triggered67 = false;
+
+    const dispEl = document.getElementById('calcDisplay');
+    const histEl = document.getElementById('calcHistory');
+
+    function renderCalc() {
+        dispEl.textContent = expr;
+        histEl.textContent = hist;
+
+        if (expr.includes('67') && !triggered67) {
+            triggered67 = true;
+            setTimeout(() => {
+                document.getElementById('sleepModal').style.display = 'flex';
+            }, 120);
+        } else if (!expr.includes('67')) {
+            triggered67 = false;
+        }
+
+        if (expr === '1337') {
+            setTimeout(() => {
+                expr = '0';
+                renderCalc();
+                switchView('game');
+            }, 200);
+        }
+    }
+
+    function addNum(n) {
+        if (resetNext) { expr = ''; resetNext = false; }
+        if (n === '.' && expr.split(/[\+\-\*\/%]/).pop().includes('.')) return;
+        if (expr === '0' && n !== '.') expr = n;
+        else expr += n;
+        renderCalc();
+    }
+
+    function addOp(op) {
+        resetNext = false;
+        if (['+', '-', '*', '/', '%'].includes(expr.slice(-1))) {
+            expr = expr.slice(0, -1) + op;
+        } else {
+            expr += op;
+        }
+        renderCalc();
+    }
+
+    function clearCalc() {
+        expr = '0'; hist = ''; triggered67 = false;
+        renderCalc();
+    }
+
+    function delCalc() {
+        if (expr.length <= 1 || expr === 'خطأ') expr = '0';
+        else expr = expr.slice(0, -1);
+        renderCalc();
+    }
+
+    function evalCalc() {
+        try {
+            hist = expr + ' =';
+            const clean = expr.replace(/%/g, '/100');
+            const res = Function('"use strict";return (' + clean + ')')();
+            expr = (!isFinite(res) || isNaN(res)) ? 'خطأ' : String(Number(res.toFixed(8)));
+        } catch {
+            expr = 'خطأ';
+        }
+        resetNext = true;
+        renderCalc();
+    }
+
+    function closeSleepModal() { document.getElementById('sleepModal').style.display = 'none'; }
+    function startSleep() { closeSleepModal(); document.getElementById('sleepScreen').style.display = 'flex'; }
+    function wakeUp() { document.getElementById('sleepScreen').style.display = 'none'; clearCalc(); }
+
+    /* ================= محرك ماين كرافت 3D الحقيقي (منظور الشخص الأول 360 درجة) ================= */
+    const canvas = document.getElementById('glCanvas');
+    const ctx = canvas.getContext('2d');
+
+    const BLOCK_TYPES = [
+        { name: 'عشب', top: '#4ade80', side: '#16a34a', bottom: '#854d0e' },
+        { name: 'تراب', top: '#a16207', side: '#854d0e', bottom: '#713f12
